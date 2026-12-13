@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 GLMakie.closeall()
 GLMakie.activate!(; title="Stability - Distributed Delay System")
@@ -40,7 +41,7 @@ function mdbm_wrapper(a, b)::Float64
     return sign_val * abs(es)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(0.0, 2.0, 30), LinRange(-1.0, 5.0, 30)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(0.0, 2.0, 30), LinRange(-1.0, 5.0, 30)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

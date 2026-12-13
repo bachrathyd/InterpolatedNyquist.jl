@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # 1. Define High-Gain Neutral System
 # D(λ) = λ^2 + a*λ^2*exp(-τλ) + b*λ + c*exp(-τλ)
@@ -33,7 +34,7 @@ function mdbm_wrapper(a, c)::Float64
     return sign_val * abs(es)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(-0.95, 0.95, 20), LinRange(-10.0, 10.0, 20)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(-0.95, 0.95, 20), LinRange(-10.0, 10.0, 20)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

@@ -4,7 +4,8 @@ using LinearAlgebra
 using StaticArrays
 using Statistics
 using DSP: unwrap
-using MDBM
+import MultiDimensionalBisectionMethod as MDBM
+using MultiDimensionalBisectionMethod: getinterpolatedsolution, getevaluatedpoints, getevaluatedfunctionvalues
 using DelaunayTriangulation
 using GeometryBasics
 using Interpolations
@@ -30,6 +31,8 @@ export calculate_encirclement_number,
        triangulation_of_MDBM_results,
        argument_principle_solver_with_MDBM,
        sensitivity_mapping_with_MDBM,
+       stability_region_with_MDBM,
+       locate_in_region,
        get_n_power_max,
        calculate_unstable_roots_direct,
        calculate_unstable_roots_p_vec,

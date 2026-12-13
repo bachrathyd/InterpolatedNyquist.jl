@@ -8,7 +8,8 @@ using OrdinaryDiffEq
 using ForwardDiff
 using StaticArrays
 using LinearAlgebra
-using MDBM
+import MultiDimensionalBisectionMethod as MDBM
+using MultiDimensionalBisectionMethod: getinterpolatedsolution, getevaluatedpoints
 
 # ===========================================================================
 # THE SHOWCASE SYSTEM: constrained 2-DOF structure with delayed PD control
@@ -344,9 +345,8 @@ function mdbm_boundary(D_func, xrange, yrange; ngrid = 30, Niter = 4, σ = 0.0,
         # undefined root estimate (D' ≡ 0, e.g. zero-gain edge): far from boundary
         return isfinite(g) ? g : sign_val * 1.0e3
     end
-    prob = MDBM_Problem(wrapper, [LinRange(xrange..., ngrid), LinRange(yrange..., ngrid)])
+    prob = MDBM.MDBMProblem(wrapper, (LinRange(xrange..., ngrid), LinRange(yrange..., ngrid)))
     t = @elapsed MDBM.solve!(prob, Niter, verbosity = 0,interpolationorder=0)
-    println("--------------------- interp 0-1 -----------------------------")
     MDBM.interpolate!(prob,interpolationorder=1)
     xyz = getinterpolatedsolution(prob)
     DT1 = MDBM.connect(prob)

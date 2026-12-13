@@ -18,7 +18,8 @@
 
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 GLMakie.closeall()
 GLMakie.activate!(; title="Multi-DOF turning stability lobes")
@@ -62,7 +63,7 @@ function mdbm_wrapper(Ω, w)::Float64
     return isfinite(g) ? g : sign_val * 1.0e3
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(0.08, 1.2, 40), LinRange(0.01, 1.2, 30)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(0.08, 1.2, 40), LinRange(0.01, 1.2, 30)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

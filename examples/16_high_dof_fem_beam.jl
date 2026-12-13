@@ -1,7 +1,8 @@
 using InterpolatedNyquist
 using LinearAlgebra
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # 1. Define FEM Beam with Low-Rank Update Optimization
 # D(λ) = det(Q_base + u*v') = det(Q_base) * (1 + v' * inv(Q_base) * u)

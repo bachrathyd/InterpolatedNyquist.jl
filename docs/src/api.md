@@ -10,6 +10,8 @@ argument_principle_with_MDBM
 triangulation_of_MDBM_results
 argument_principle_solver_with_MDBM
 sensitivity_mapping_with_MDBM
+stability_region_with_MDBM
+locate_in_region
 ```
 
 ## Integration-based Solvers (Method 2)

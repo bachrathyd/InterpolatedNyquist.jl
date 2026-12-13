@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 using LinearAlgebra
 
 GLMakie.closeall()
@@ -56,7 +57,7 @@ println("\nTracing stability boundary with MDBM...")
      return sign_val * abs(es)
  end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(-2.01, 4.0, 37), LinRange(-2.01, 5.0, 37)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(-2.01, 4.0, 37), LinRange(-2.01, 5.0, 37)])
 @time MDBM.solve!(boundary_mdbm, 3, verbosity=0, interpolationorder=0)#This way we can eleimiate the "V shape solution" at the higher order boundary lines
 interpolate!(boundary_mdbm, interpolationorder=1)
 

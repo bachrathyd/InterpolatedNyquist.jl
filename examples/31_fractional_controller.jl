@@ -10,7 +10,8 @@
 
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 const LAM = 0.4               # try 1.5 for the second chart of the paper
 function D_gao(s::T, p) where T
@@ -46,7 +47,7 @@ for (i, σ_deg) in enumerate([0.0, 0.5, 1.0])
         sign_val = (max(zi, 0) == 0) ? 1.0 : -1.0
         return sign_val * abs(es + σ_deg)
     end
-    bnd = MDBM_Problem(wrapper, [LinRange(-1.0, 6.0, 25), LinRange(-0.5, 8.0, 25)])
+    bnd = MDBMProblem(wrapper, [LinRange(-1.0, 6.0, 25), LinRange(-0.5, 8.0, 25)])
     MDBM.solve!(bnd, 4, verbosity = 0)
     xyz = getinterpolatedsolution(bnd)
     DT1 = MDBM.connect(bnd)

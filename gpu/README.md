@@ -65,7 +65,7 @@ gpu/
                                     systems.jl (paper systems)
   validate/                         CPU cross-validation against InterpolatedNyquist.jl:
                                     validate_vs_package.jl, boundary_stress.jl
-  mdbm/                             MDBM.jl with GPU batches (needs MDBM branch vectorized-eval):
+  mdbm/                             MultiDimensionalBisectionMethod.jl v1.2 with GPU batches (vectorized = fv):
                                     mdbm_chart.jl -- boundary by bisection vs brute force
   interactive/server.jl             persistent GPU server for the interactive charts (one request per line)
   colab/                            NyquistGPU_Colab.ipynb (+ make_notebook.py), plot_fields.py,

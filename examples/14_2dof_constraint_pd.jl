@@ -2,7 +2,8 @@ using InterpolatedNyquist
 using LinearAlgebra
 using StaticArrays
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # 1. Define 2DOF System with Delayed PD Control
 function D_chareq(λ::T, p) where T
@@ -40,7 +41,7 @@ function mdbm_wrapper(p, d)::Float64
     return sign_val * abs(es)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(0.0, 10.0, 30), LinRange(0.0, 2.0, 30)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(0.0, 10.0, 30), LinRange(0.0, 2.0, 30)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

@@ -2,7 +2,8 @@ using InterpolatedNyquist
 using BenchmarkTools
 using ForwardDiff
 using StaticArrays
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # 1. NAIVE VERSION
 global_zeta = 0.02 
@@ -49,12 +50,12 @@ println("\n2. Grid Sweep (Type-Stable):")
 
 println("\n3. MDBM Trace (Naive):")
 @time begin
-    boundary = MDBM_Problem(mdbm_wrapper_naive, [LinRange(-2,4,15), LinRange(-2,5,15)])
+    boundary = MDBMProblem(mdbm_wrapper_naive, [LinRange(-2,4,15), LinRange(-2,5,15)])
     MDBM.solve!(boundary, 3, verbosity=0)
 end
 
 println("\n4. MDBM Trace (Type-Stable):")
 @time begin
-    boundary = MDBM_Problem(mdbm_wrapper_stable, [LinRange(-2,4,15), LinRange(-2,5,15)])
+    boundary = MDBMProblem(mdbm_wrapper_stable, [LinRange(-2,4,15), LinRange(-2,5,15)])
     MDBM.solve!(boundary, 3, verbosity=0)
 end

@@ -1,10 +1,10 @@
 # Stability chart by the Multi-Dimensional Bisection Method with GPU batches.
 #
-# MDBM (bachrathyd/MDBM.jl) traces the stability boundary: it starts from a
+# MDBM (MultiDimensionalBisectionMethod.jl v1.2) traces the stability boundary: it starts from a
 # coarse grid and bisects only the n-cubes that bracket a sign change of the
 # stability objective
 #     g = (Z == 0 ? +1 : -1) * |σ_dom|      (continuous across the boundary)
-# With MDBM_Problem(...; vectorized = fv) every MDBM stage (initial grid, each
+# With MDBMProblem(...; vectorized = fv) every MDBM stage (initial grid, each
 # refinement, each neighbour check) evaluates ALL its new points with ONE
 # NyquistGPU sweep -- one kernel launch. The coarse grid doubles as the
 # background colouring (counts Z and rightmost-root estimates σ).
@@ -13,13 +13,19 @@
 # finest level corresponds to: (nx0-1)·2^L + 1 points per axis.
 #
 # Run:  julia --project=gpu/mdbm gpu/mdbm/mdbm_chart.jl [--system fourth] [--coarse 241x136] [--levels 3]
+#        [--neighbour end|every|never] [--abstol 1e-3   (adaptive; relative to the box width, --levels = max steps)]
 
 include(joinpath(@__DIR__, "..", "scripts", "common.jl"))
-using MDBM
+using MultiDimensionalBisectionMethod
 
 const SYS = SYSTEMS[arg("system", "fourth")]
 const NX0, NY0 = parse_res(arg("coarse", "241x136"))
 const LEVELS = parse(Int, arg("levels", "3"))
+const ABSTOL = arg("abstol", "")
+# adaptive: only the cells whose estimated point error exceeds abstol (relative to the box) are halved
+const ADAPTIVE = isempty(ABSTOL) ? (;) :
+    (abstol = parse(Float64, ABSTOL) .* (SYS.xr[2] - SYS.xr[1], SYS.yr[2] - SYS.yr[1]),
+     refinementratio = 0.5, selection = :count)
 const OUT = arg("out", joinpath(@__DIR__, "..", "results", "maps"))
 mkpath(OUT)
 print_device()
@@ -60,7 +66,7 @@ nxf, nyf = (NX0 - 1) * 2^LEVELS + 1, (NY0 - 1) * 2^LEVELS + 1
 # warm-up: compile the sweeps (Float32 + Float64 recheck) and MDBM's own
 # methods for these types on a tiny problem, outside the timer
 sweep(SYS.D, [(xs0[1], ys0[1])]; merge(KW, (T = Float64,))...)
-let m = MDBM_Problem(f_scalar, [Axis(xs0[1:8:end], :x), Axis(ys0[1:8:end], :y)]; vectorized = fv)
+let m = MDBMProblem(f_scalar, (:x => xs0[1:8:end], :y => ys0[1:8:end]); vectorized = fv, Nf = 1)
     solve!(m, 1; interpolationorder = 0, verbosity = 0)
     interpolate!(m; interpolationorder = 1)
 end
@@ -68,13 +74,13 @@ empty!(SIDE)
 STATS.calls[] = 0; STATS.points[] = 0; STATS.time[] = 0.0
 
 t_mdbm = @elapsed begin
-    mdbm = MDBM_Problem(f_scalar, [Axis(xs0, :x), Axis(ys0, :y)]; vectorized = fv)
+    mdbm = MDBMProblem(f_scalar, (:x => xs0, :y => ys0); vectorized = fv, Nf = 1)
     # bracketing by a TRUE sign change (order 0, as in the paper's pipeline):
     # with order 1 MDBM also keeps cubes where the linear fit merely predicts a
     # zero nearby, and g = -|σ_dom| touches zero inside unstable regions
     # wherever the tracked root estimate passes 0 -> spurious curves
     solve!(mdbm, LEVELS; interpolationorder = 0, verbosity = 0,
-        checkneighbourNum = parse(Int, arg("neighbour", "1")))
+        neighbourcheck = Symbol(arg("neighbour", "end")), ADAPTIVE...)
     interpolate!(mdbm; interpolationorder = 1)        # positions by the linear fit
 end
 sol = getinterpolatedsolution(mdbm)
@@ -121,7 +127,7 @@ near_ok = count(<=(1.5), dist)
 @printf("  distance of MDBM points to the brute-force boundary [px]: median %.1f, p90 %.1f, max %.1f; within 1.5 px: %.1f %%, within 3 px: %.1f %%
 ",
     median(dist), quantile(dist, 0.9), maximum(dist), 100near_ok / nbnd, 100count(<=(3), dist) / nbnd)
-sizes = [Int(maximum(nc.size)) for nc in mdbm.ncubes]
+sizes = [2^(LEVELS - l) for l in getcubelevel(mdbm)]
 @printf("  final MDBM n-cube sizes (in finest-grid cells): %s
 ",
     join(["$(s)x: $(count(==(s), sizes))" for s in sort(unique(sizes))], ", "))

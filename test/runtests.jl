@@ -1,7 +1,7 @@
 using Test
 using InterpolatedNyquist
 using StaticArrays
-import MDBM
+import MultiDimensionalBisectionMethod as MDBM
 
 @testset "InterpolatedNyquist.jl Core Tests" begin
 
@@ -271,7 +271,7 @@ import MDBM
 
         # smoke test of the full exported workflow (would have caught the bug)
         foo_ri(p, ω) = (real(D_enr(1im * ω, p)), imag(D_enr(1im * ω, p)))
-        mdbm = InterpolatedNyquist.MDBM.MDBM_Problem(foo_ri,
+        mdbm = InterpolatedNyquist.MDBM.MDBMProblem(foo_ri,
             [LinRange(0.5, 2.0, 4), LinRange(0.0, 10.0, 10)])
         InterpolatedNyquist.MDBM.solve!(mdbm, 1, verbosity=0)
         p_uniq, Ncirc = argument_principle_with_MDBM(D_enr, mdbm, ωs)
@@ -376,7 +376,7 @@ import MDBM
         # TypeError before it could produce a number.
         D_osc(λ, p) = λ^2 + 0.2 * λ + 1.0 + p[1] * exp(-λ)
         ax = [LinRange(0.0, 2.0, 5), LinRange(0.0, 6.0, 5)]   # (p, ω)
-        prob = MDBM.MDBM_Problem((p, ω) -> begin
+        prob = MDBM.MDBMProblem((p, ω) -> begin
                 D = D_osc(1im * ω, (p,))
                 (real(D), imag(D))
             end, ax)
@@ -520,5 +520,21 @@ import MDBM
             @test Z_dae == Z_red
             @test isapprox(es_dae, es_red; atol=1e-6)
         end
+    end
+
+    @testset "Stable region by MDBM (region mode, adaptive)" begin
+        # λ² + 0.2λ + 1 + P e^{-λ} + D λ e^{-λ}: the origin (P, D) = (0, 0) is stable
+        D_reg(λ, p) = λ^2 + 0.2 * λ + 1.0 + p[1] * exp(-λ) + p[2] * λ * exp(-λ)
+        reg = stability_region_with_MDBM(D_reg, (:P => LinRange(-1.5, 1.5, 12), :D => LinRange(-1.0, 1.0, 12));
+            backend = :unwrap, n_power_max = 2, Niter = 4, abstol = 1e-2)
+        @test reg.evaluations > 0
+        @test !isempty(reg.R.simplices)
+        inside, σ0 = locate_in_region(reg, 0.0, 0.0)
+        @test inside
+        @test isapprox(σ0, -0.1; atol = 0.02)        # roots of λ² + 0.2λ + 1: -0.1 ± i·0.995
+
+        sm = sensitivity_mapping_with_MDBM(D_reg, [LinRange(-1.5, 1.5, 12), LinRange(-1.0, 1.0, 12)];
+            backend = :unwrap, n_power_max = 2, Niter = 2)
+        @test !isempty(first(MDBM.getinterpolatedsolution(sm[1])))
     end
 end

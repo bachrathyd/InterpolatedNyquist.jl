@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 using LinearAlgebra
 
 # Ensure GLMakie is active
@@ -51,7 +52,7 @@ t_grid[2, 1] = Label(fig, "Compute BF:")
 t_grid[2, 2] = toggle_bf_active
 t_grid[3, 1] = Label(fig, "Compute MDBM:")
 t_grid[3, 2] = toggle_mdbm_active
-t_grid[4, 1] = Label(fig, "MDBM Threaded:")
+t_grid[4, 1] = Label(fig, "MDBM Threaded (auto in MDBM v1.2):")
 t_grid[4, 2] = toggle_threaded
 rowgap!(t_grid, 5)
 
@@ -133,8 +134,8 @@ function update_plot()
         end
         
         ax_mdbm = [LinRange(P_lims..., 30), LinRange(D_lims..., 30)]
-        prob = MDBM_Problem(mdbm_objective, ax_mdbm)
-        MDBM.solve!(prob, mdbm_iters, verbosity=0, interpolationorder=0, doThreadprecomp=toggle_threaded.active[])
+        prob = MDBMProblem(mdbm_objective, ax_mdbm)
+        MDBM.solve!(prob, mdbm_iters, verbosity=0, interpolationorder=0)  # v1.2: threads are used whenever Julia has them
         interpolate!(prob, interpolationorder=1)
         
         # MDBM solution points

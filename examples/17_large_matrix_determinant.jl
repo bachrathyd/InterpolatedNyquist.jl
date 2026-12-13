@@ -1,7 +1,8 @@
 using InterpolatedNyquist
 using LinearAlgebra
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # 1. Define Ultra-High DOF System (50x50 Matrix)
 # Reduced from 100x100 to allow reasonable hybrid execution time
@@ -38,7 +39,7 @@ function mdbm_wrapper(gain, τ)::Float64
     return sign_val * abs(es)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(0.0, 2.0, 10), LinRange(0.1, 1.0, 10)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(0.0, 2.0, 10), LinRange(0.1, 1.0, 10)])
 @time MDBM.solve!(boundary_mdbm, 3, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

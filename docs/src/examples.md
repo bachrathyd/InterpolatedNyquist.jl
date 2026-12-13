@@ -59,17 +59,43 @@ D_val = get_D_from_model(turning_model, λ_test, p_test, Val(2))
 For high-precision boundary tracing without high-resolution global grids.
 
 ```julia
-using InterpolatedNyquist
-using MDBM
+using InterpolatedNyquist          # uses MultiDimensionalBisectionMethod.jl v1.2
 
-# Axis list for parameters (P, D, ω)
-axlist = [Axis(-2.0, 4.0, name="P"), Axis(-2.0, 5.0, name="D"), Axis(0.0, 100.0, name="ω")]
+# Axis list for parameters (P, D, ω): plain tick vectors or `:name => ticks` pairs
+axlist = (:P => LinRange(-2.0, 4.0, 13), :D => LinRange(-2.0, 5.0, 15), :ω => LinRange(0.0, 100.0, 21))
 ω_coars = LinRange(0.0, 100.0, 50)
 
 # Automatic enrichment and triangulation
 boundary_mdbm, p_uniq, Ncirc, mesh_points, mesh_faces, mesh_colors, edge2plot_xyz = 
     argument_principle_solver_with_MDBM(D_4th, axlist, ω_coars)
 ```
+
+### Boundary by the dominant-root objective, uniform or adaptive
+
+```julia
+ax2 = (:P => LinRange(-1.5, 2.0, 20), :D => LinRange(-0.5, 2.5, 20))
+# uniform: every bracketing cell is halved Niter times
+res = sensitivity_mapping_with_MDBM(D_4th, ax2; backend = :unwrap, n_power_max = 4, Niter = 4)
+# adaptive: cells are halved only while the estimated point error exceeds abstol
+# (relative to the box width); keep abstol <= 1e-3, looser values can lose lobe branches
+res = sensitivity_mapping_with_MDBM(D_4th, ax2; backend = :unwrap, n_power_max = 4, Niter = 8, abstol = 3e-4)
+```
+
+### Stable region with the dominant real part as colour
+
+The region mode of MDBM (`f = nothing`, a constraint, side data) refines only the cells cut by
+the stability boundary and interpolates σ of the dominant root inside:
+
+```julia
+reg = stability_region_with_MDBM(D_4th, ax2; backend = :unwrap, n_power_max = 4, abstol = 1e-3)
+reg.R.points, reg.R.simplices          # triangulated stable region
+reg.σ                                  # dominant real part at reg.R.points
+inside, σ = locate_in_region(reg, 0.5, 1.0)
+```
+
+On the paper examples this classifies stable/unstable as accurately as a 160×160 grid with
+11–37× fewer evaluations; an accurate interior colour (`sidedatatol > 0`) costs about as many
+evaluations as a grid of the same accuracy (`benchmark/mdbm/README.md`).
 
 ## 6. Root Refinement
 The tracked root estimate is refined by default; refinement costs only a few

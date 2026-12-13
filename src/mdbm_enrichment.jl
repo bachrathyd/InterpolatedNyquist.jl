@@ -1,7 +1,6 @@
 # Core logic for Method 1: MDBM Enrichment
 # This file is part of InterpolatedNyquist.jl
 
-using MDBM
 using Statistics
 using DSP: unwrap
 using DelaunayTriangulation
@@ -184,14 +183,16 @@ function triangulation_of_MDBM_results(mdbm, p_uniq, color_values)
 end
 
 """
-    argument_principle_solver_with_MDBM(D_func, axlist, ω_coars; σ=0.0, n_power_max=nothing)
+    argument_principle_solver_with_MDBM(D_func, axlist, ω_coars; σ=0.0, n_power_max=nothing, Niter=4, solve_kwargs...)
 
 Complete workflow for MDBM enrichment using brute-force evaluation for background.
+`solve_kwargs` are passed to `MultiDimensionalBisectionMethod.solve!`.
 
 `n_power_max`: the leading order of `D`; pass it when known, otherwise it is
 estimated per parameter point. See [`calculate_unstable_roots_p_vec`](@ref).
 """
-function argument_principle_solver_with_MDBM(D_func, axlist, ω_coars; σ=0.0, n_power_max=nothing)
+function argument_principle_solver_with_MDBM(D_func, axlist, ω_coars; σ=0.0, n_power_max=nothing, Niter=4,
+                                             solve_kwargs...)
     
     function Dchar_foo_ReIm(p_all...)
         # Assume last parameter is ω, rest are p
@@ -206,9 +207,9 @@ function argument_principle_solver_with_MDBM(D_func, axlist, ω_coars; σ=0.0, n
     end
 
     @info "Boundary Tracing (MDBM)"
-    boundary_mdbm = MDBM_Problem(Dchar_foo_ReIm, axlist)
-    Niter = 4
-    MDBM.solve!(boundary_mdbm, Niter, verbosity=1, checkneighbourNum=2, doThreadprecomp=true, normp=10.0, ncubetolerance=0.6)
+    boundary_mdbm = MDBM.MDBMProblem(Dchar_foo_ReIm, axlist)
+    MDBM.solve!(boundary_mdbm, Niter; verbosity=1, neighbourcheck=:end, normp=10.0, ncubetolerance=0.6,
+                solve_kwargs...)
 
     @info "Stability Verification (Enrichment)"
     p_uniq, Ncirc = argument_principle_with_MDBM(D_func, boundary_mdbm, ω_coars; σ=σ,
@@ -221,7 +222,8 @@ function argument_principle_solver_with_MDBM(D_func, axlist, ω_coars; σ=0.0, n
 end
 
 """
-    sensitivity_mapping_with_MDBM(D_func, axlist; σ=0.0, ω_max=1e6, Niter=4, n_roots=5)
+    sensitivity_mapping_with_MDBM(D_func, axlist; σ=0.0, ω_max=nothing, Niter=4, n_roots=5,
+                                  backend=:direct, abstol=nothing, solve_kwargs...)
 
 HIGH-LEVEL: Uses the integration-based sensitivity metric (estimated σ) as the MDBM objective.
 This provides the most robust and informative stability map.
@@ -236,14 +238,27 @@ of the stable domain. The dominant root passes through a branch crossing
 continuously, so the objective is continuous and the traced set contains only
 genuine boundary points. Pass `n_roots=1` to recover the old (cheaper,
 discontinuous) behaviour.
-"""
-function sensitivity_mapping_with_MDBM(D_func, axlist; σ=0.0, ω_max=1e6, Niter=4, n_roots::Int=5,
-                                       n_power_max=nothing)
 
-    function mdbm_objective(p_all...)
+Keywords:
+- `backend`: `:direct` (adaptive phase ODE, [`calculate_unstable_roots_direct`](@ref);
+  default `ω_max = 1e6`) or `:unwrap` (step-controlled phase march,
+  [`calculate_unstable_roots_unwrap`](@ref); default `ω_max = 1e5`, 4–40× cheaper per point).
+  `backend_kwargs` go to that function, e.g. `(hmax = 0.1, ωband = 6.0)`.
+- `abstol`: `nothing` (default) halves every bracketing cell `Niter` times (uniform
+  refinement). A number switches to adaptive refinement with this tolerance *relative to the
+  box width of each axis*; `Niter` is then an upper limit. Use `abstol ≤ 1e-3`: at looser
+  tolerances whole lobe branches were lost in our tests, and with the `:direct` backend the
+  adaptive mode was not reliable (see `benchmark/mdbm/README.md`).
+- `solve_kwargs` go to `MultiDimensionalBisectionMethod.solve!`
+  (e.g. `interpolationorder = 0`, `neighbourcheck = :every`, `timelimit`).
+"""
+function sensitivity_mapping_with_MDBM(D_func, axlist; σ=0.0, ω_max=nothing, Niter=4, n_roots::Int=5,
+                                       n_power_max=nothing, backend::Symbol=:direct, backend_kwargs=(;),
+                                       abstol=nothing, solve_kwargs...)
+
+    function mdbm_objective(p_all...)::Float64
         p = length(p_all) > 1 ? Tuple(p_all) : p_all[1]
-        zi, zr, md, es, wc = calculate_unstable_roots_direct(D_func, p, σ;
-            ω_max=ω_max, n_roots_to_track=n_roots, n_power_max=n_power_max)
+        zi, zr, md, es, wc = _roots_by_backend(D_func, p, σ, backend, ω_max, n_roots, n_power_max, backend_kwargs)
         sign_val = (max(zi, 0) == 0) ? 1.0 : -1.0
         # `es` holds the absolute real parts of the tracked roots; the dominant
         # one is the largest. Its distance to the integration line λ = σ + im*ω
@@ -256,8 +271,9 @@ function sensitivity_mapping_with_MDBM(D_func, axlist; σ=0.0, ω_max=1e6, Niter
     end
 
     @info "High-Fidelity Boundary Tracing (MDBM + adaptive phase integration)"
-    boundary_mdbm = MDBM_Problem(mdbm_objective, axlist)
-    MDBM.solve!(boundary_mdbm, Niter, verbosity=1, checkneighbourNum=2, doThreadprecomp=true, normp=10.0, ncubetolerance=0.6)
+    boundary_mdbm = MDBM.MDBMProblem(mdbm_objective, axlist)
+    MDBM.solve!(boundary_mdbm, Niter; verbosity=1, neighbourcheck=:end, normp=10.0, ncubetolerance=0.6,
+                _adaptive_kwargs(abstol, axlist)..., solve_kwargs...)
 
     # Extract results for triangulation
     eval_points = getevaluatedpoints(boundary_mdbm)
@@ -279,4 +295,115 @@ function sensitivity_mapping_with_MDBM(D_func, axlist; σ=0.0, ω_max=1e6, Niter
     mesh_points, mesh_faces, mesh_colors, edge2plot_xyz = triangulation_of_MDBM_results(boundary_mdbm, p_uniq, sensitivity_vals_flat)
 
     return boundary_mdbm, p_uniq, sensitivity_vals_flat, mesh_points, mesh_faces, mesh_colors, edge2plot_xyz
+end
+
+# ---- helpers shared by the MDBM entry points ------------------------------------------------
+
+_axis_ticks(ax::Pair) = ax.second
+_axis_ticks(ax) = hasproperty(ax, :ticks) ? ax.ticks : ax
+_axis_widths(axlist) = map(ax -> (t = _axis_ticks(ax); Float64(maximum(t) - minimum(t))), Tuple(axlist))
+
+# `abstol` relative to the box width of every axis -> adaptive keywords of `solve!`.
+# The evaluation cap guards against runaway refinement where the objective jumps.
+_adaptive_kwargs(::Nothing, axlist) = (;)
+_adaptive_kwargs(abstol, axlist) = (abstol = Tuple(abstol .* _axis_widths(axlist)), refinementratio = 0.5,
+                                    selection = :count, evaluationlimit = 300_000)
+
+function _roots_by_backend(D_func, p, σ, backend, ω_max, n_roots, n_power_max, backend_kwargs)
+    if backend === :direct
+        return calculate_unstable_roots_direct(D_func, p, σ; ω_max = something(ω_max, 1e6),
+            n_roots_to_track = n_roots, n_power_max = n_power_max, backend_kwargs...)
+    elseif backend === :unwrap
+        return calculate_unstable_roots_unwrap(D_func, p, σ; ω_max = something(ω_max, 1e5),
+            n_roots_to_track = n_roots, n_power_max = n_power_max, backend_kwargs...)
+    end
+    throw(ArgumentError("backend must be :direct or :unwrap, got :$backend"))
+end
+
+"""
+    stability_region_with_MDBM(D_func, axlist; σ=0.0, backend=:unwrap, Niter=8, abstol=1e-3,
+                               sidedatatol=0.0, n_roots=5, n_power_max=nothing, ω_max=nothing,
+                               backend_kwargs=(;), solve_kwargs...)
+
+The stable **region** of a two-parameter family (not only its boundary) with the real part of
+the dominant root as colour, by the region mode of MultiDimensionalBisectionMethod.jl
+(`f = nothing`, a constraint, side data).
+
+- constraint `c(p) = (Z == 0 ? +1 : -1)·|σ_dom - σ|`: positive where no root is to the right
+  of `Re λ = σ`; zero on the stability boundary;
+- side data: `σ_dom`, the largest real part among the `n_roots` tracked roots.
+
+Both come from one evaluation of the root counter per parameter point (cached). The cells
+cut by the boundary are refined adaptively to `abstol` (relative to the box width of each
+axis); `Niter` is the upper limit of the steps. With `sidedatatol > 0` (in the unit of σ)
+cells inside the region are refined in addition where `σ_dom` varies by more than
+`sidedatatol` over the cell.
+
+`axlist` is a vector or tuple of tick vectors (or `:name => ticks` pairs); the initial grid
+should resolve every lobe (20×20 was enough for the examples of the paper).
+
+Returns a `NamedTuple`:
+- `problem`: the solved `MDBMProblem`;
+- `R`: the `Reconstruction` of the stable region (`R.points`, `R.simplices` = triangles);
+- `σ`: the dominant real part at every `R.points[i]`, linearly interpolated from the
+  evaluated points;
+- `evaluations`: number of root-counter calls.
+
+Use [`locate_in_region`](@ref) to query a point. Measured on three examples (see
+`benchmark/mdbm/README.md`): with `abstol = 1e-3` the classification error equals a 160×160
+brute-force grid with 11–37× fewer evaluations. The interior colour is coarse without
+`sidedatatol`; to make it as accurate as a grid of `n×n` points about as many evaluations are
+needed as for that grid, because `σ_dom` varies over the whole region.
+"""
+function stability_region_with_MDBM(D_func, axlist; σ=0.0, backend::Symbol=:unwrap, Niter::Int=8,
+                                    abstol=1e-3, sidedatatol=0.0, n_roots::Int=5, n_power_max=nothing,
+                                    ω_max=nothing, backend_kwargs=(;), verbosity=0, solve_kwargs...)
+    length(axlist) == 2 || throw(ArgumentError("stability_region_with_MDBM needs exactly two parameter axes"))
+    cache = Dict{NTuple{2,Float64},NTuple{2,Float64}}()
+    lk = ReentrantLock()
+    function evaluate(x, y)
+        key = (Float64(x), Float64(y))
+        v = lock(() -> get(cache, key, nothing), lk)
+        v === nothing || return v
+        r = _roots_by_backend(D_func, key, σ, backend, ω_max, n_roots, n_power_max, backend_kwargs)
+        zi, es = r[1], r[4]
+        σd = n_roots == 1 ? Float64(es) : maximum(filter(isfinite, es); init = -Inf)
+        stable = max(zi, 0) == 0
+        c = (stable ? 1.0 : -1.0) * abs(σd - σ)
+        # undefined root estimate (e.g. D independent of λ): far from the boundary
+        v = (isfinite(c) ? c : (stable ? 1.0e3 : -1.0e3), isfinite(σd) ? σd : NaN)
+        lock(() -> (cache[key] = v), lk)
+        return v
+    end
+    constraint(x, y)::Float64 = evaluate(x, y)[1]
+    sidedata(x, y)::Float64 = evaluate(x, y)[2]
+
+    problem = MDBM.MDBMProblem(nothing, axlist; constraint = constraint, sidedata = sidedata)
+    sdkw = sidedatatol > 0 ? (sidedatatol = sidedatatol, sidedatametric = identity) : (;)
+    MDBM.solve!(problem, Niter; verbosity = verbosity, _adaptive_kwargs(abstol, axlist)..., sdkw...,
+                solve_kwargs...)
+    R = MDBM.reconstruct(problem)
+    σv = MDBM.interpolatesidedata(problem, R)
+    return (problem = problem, R = R, σ = σv, evaluations = length(cache))
+end
+
+"""
+    locate_in_region(region, x, y) -> (inside::Bool, σ)
+
+Whether `(x, y)` lies in the stable region returned by [`stability_region_with_MDBM`](@ref),
+and the interpolated dominant real part there (`NaN` outside). Linear search over the
+triangles: meant for checks and a moderate number of queries.
+"""
+function locate_in_region(region, x, y)
+    R, σv = region.R, region.σ
+    for (a, b, c) in R.simplices
+        A, B, C = R.points[a], R.points[b], R.points[c]
+        d = (B[2] - C[2]) * (A[1] - C[1]) + (C[1] - B[1]) * (A[2] - C[2])
+        d == 0 && continue
+        l1 = ((B[2] - C[2]) * (x - C[1]) + (C[1] - B[1]) * (y - C[2])) / d
+        l2 = ((C[2] - A[2]) * (x - C[1]) + (A[1] - C[1]) * (y - C[2])) / d
+        l3 = 1 - l1 - l2
+        min(l1, l2, l3) >= -1e-12 && return true, l1 * σv[a] + l2 * σv[b] + l3 * σv[c]
+    end
+    return false, NaN
 end

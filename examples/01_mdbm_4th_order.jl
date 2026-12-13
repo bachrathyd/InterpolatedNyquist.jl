@@ -1,5 +1,6 @@
 using InterpolatedNyquist
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 using GLMakie
 using GeometryBasics
 
@@ -36,7 +37,7 @@ function mdbm_wrapper(p, d)::Float64
     return sign_val * abs(es)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(-2.01, 4.0, 20), LinRange(-2.01, 5.0, 20)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(-2.01, 4.0, 20), LinRange(-2.01, 5.0, 20)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

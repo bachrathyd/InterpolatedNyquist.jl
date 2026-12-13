@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using CairoMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 using LinearAlgebra
 
 # GLMakie.closeall()
@@ -41,7 +42,7 @@ function mdbm_wrapper(a, c)::Float64
 end
 
 # MDBM focusing on the boundary
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(-0.9, 0.9, 20), LinRange(-2.0, 2.0, 20)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(-0.9, 0.9, 20), LinRange(-2.0, 2.0, 20)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

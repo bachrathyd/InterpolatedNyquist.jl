@@ -2,7 +2,7 @@
 # Include this file first from every study script / the driver.
 
 using CairoMakie
-const MAxis = CairoMakie.Axis   # avoid the MDBM.Axis / Makie.Axis export clash
+const MAxis = CairoMakie.Axis   # explicit Makie axis (MDBM v0.2 exported a clashing Axis)
 using DelimitedFiles
 using Printf
 using Statistics

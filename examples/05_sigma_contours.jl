@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 using LinearAlgebra
 
 GLMakie.closeall()
@@ -67,7 +68,7 @@ for (idx, σ_loc) in enumerate(σ_levels)
         return sign_val * abs(es - σ_loc)
     end
 
-    boundary_mdbm = MDBM_Problem(mdbm_wrapper_sigma, [LinRange(-2.0, 4.0, 20), LinRange(-2.0, 5.0, 20)])
+    boundary_mdbm = MDBMProblem(mdbm_wrapper_sigma, [LinRange(-2.0, 4.0, 20), LinRange(-2.0, 5.0, 20)])
     MDBM.solve!(boundary_mdbm, 4, verbosity=0)
     
     xyz_sol = getinterpolatedsolution(boundary_mdbm)

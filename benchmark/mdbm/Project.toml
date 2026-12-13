@@ -1,0 +1,5 @@
+[deps]
+InterpolatedNyquist = "1b0c7da8-4eb4-4bd5-bd5a-0bb1b0f4bca1"
+MDBM = "dd61e66b-39ce-57b0-8813-509f78be4b4d"
+MultiDimensionalBisectionMethod = "97c03b9e-ae33-4d5f-8ece-bcfaf14c1907"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"

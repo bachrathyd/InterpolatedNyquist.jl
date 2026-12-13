@@ -1,11 +1,9 @@
 # Study s06: what a COMPLETE stability chart costs.
 # Every brute-force row is a full 100x100 = 10 000-point chart, so the numbers
 # are directly readable as "time for one chart"; the per-point cost is listed
-# alongside. Every MDBM row reports the initial mesh, the refinement levels,
-# the resulting equivalent resolution and the number of function evaluations
-# actually performed.
-# Produces: tables/tab_grid_timings.tex, tables/tab_mdbm.tex,
-#           data/grid_timings.csv, data/mdbm_stats.csv, data/ttfx.csv
+# alongside.
+# Produces: tables/tab_grid_timings.tex, data/grid_timings.csv, data/ttfx.csv
+# (the MDBM rows: s06m_mdbm_table.jl)
 
 include(joinpath(@__DIR__, "studies_common.jl"))
 include(joinpath(@__DIR__, "systems.jl"))
@@ -13,8 +11,6 @@ include(joinpath(@__DIR__, "systems.jl"))
 D_simple(λ, p) = λ^2 + p[1] * λ + p[2]
 
 const NGRID = FAST[] ? 40 : 100           # 100 x 100 chart everywhere
-const MDBM_N0 = 20                        # initial mesh per axis
-const MDBM_IT = 4                         # refinement levels
 
 # omega_max = 1e4 for every chart in the paper: three decades above the highest
 # resonance of these systems, leaving a truncated tail five orders below the
@@ -76,27 +72,7 @@ write_csv("grid_timings",
     ["system", "backend", "n_points", "chart_time_s", "per_point_us", "t_std_s", "mem_mb", "n_wrong_Z"],
     timing_rows)
 
-# ---------------------------------------------------------------------------
-# MDBM boundary tracing: cost AND what resolution it buys
-# ---------------------------------------------------------------------------
-mdbm_rows = with_cache("s06_mdbm_stats_v3") do
-    out = Tuple[]
-    for (cname, D, xr, yr, wm) in CASES
-        f = () -> mdbm_boundary(D, xr, yr; ngrid = MDBM_N0, Niter = MDBM_IT, ω_max = wm)
-        b = f()                                  # warm-up + result
-        t = median([(@elapsed f()) for _ in 1:3])
-        n_eval = length(getevaluatedpoints(b.prob)[1])
-        n_sol = length(getinterpolatedsolution(b.prob)[1])
-        equiv = MDBM_N0 * 2^MDBM_IT
-        push!(out, (cname, MDBM_N0, MDBM_IT, equiv, n_eval, n_sol, t,
-            equiv^2 / n_eval))
-        @info "mdbm stats" cname n_eval equiv t
-    end
-    out
-end
-write_csv("mdbm_stats",
-    ["system", "n0", "iters", "equiv_res", "n_evaluated", "n_boundary_pts",
-     "time_s", "saving_factor"], mdbm_rows)
+# (MDBM boundary-tracing statistics: s06m_mdbm_table.jl)
 
 # ---------------------------------------------------------------------------
 # The paper's two operating points, measured on the SAME 100x100 chart and the
@@ -256,12 +232,3 @@ write_booktabs("tab_grid_timings", "llcccc",
     ["system", "back-end", "chart ($(NGRID)\$\\times\$$(NGRID))", "per point [\$\\mu\$s]",
      "alloc [MB]", "wrong \$Z\$"], rows_tex)
 
-rows_mdbm = Vector{String}[]
-for (cname, n0, it, equiv, nev, nsol, t, save) in mdbm_rows
-    push!(rows_mdbm, [cname, "$(n0)\$\\times\$$(n0)", string(it),
-        "$(equiv)\$\\times\$$(equiv)", string(nev), string(nsol), tex_time(t),
-        @sprintf("%.0f\$\\times\$", save)])
-end
-write_booktabs("tab_mdbm", "lccccccc",
-    ["system", "initial mesh", "levels", "equiv.\\ resolution", "evaluations",
-     "boundary pts", "time", "saving"], rows_mdbm)

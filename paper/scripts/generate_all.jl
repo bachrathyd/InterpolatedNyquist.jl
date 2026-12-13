@@ -29,6 +29,7 @@ const STUDIES = [
     "s04_refinement",
     "s05_solver_zoo",
     "s06_grid_timings",
+    "s06m_mdbm_table",
     "s07_semidisc",
     "s08_gallery",
     "s09_sigma_contours",

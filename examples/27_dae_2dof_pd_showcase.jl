@@ -23,7 +23,8 @@ using InterpolatedNyquist
 using StaticArrays
 using LinearAlgebra
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 GLMakie.closeall()
 GLMakie.activate!(; title="DAE 2-DOF + delayed PD showcase")
@@ -124,7 +125,7 @@ function mdbm_wrapper(pp, dd)::Float64
     return sign_val * abs(σ_dom)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(0.0, 4.0, 30), LinRange(-0.5, 3.0, 30)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(0.0, 4.0, 30), LinRange(-0.5, 3.0, 30)])
 @time MDBM.solve!(boundary_mdbm, 4, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

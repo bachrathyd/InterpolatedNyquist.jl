@@ -3,7 +3,7 @@
 using Pkg
 Pkg.activate(@__DIR__)
 Pkg.develop(path = dirname(dirname(@__DIR__)))
-Pkg.add(["CairoMakie", "MDBM", "OrdinaryDiffEq", "QuadGK", "ForwardDiff",
+Pkg.add(["CairoMakie", "MultiDimensionalBisectionMethod", "OrdinaryDiffEq", "QuadGK", "ForwardDiff",
          "StaticArrays", "BenchmarkTools", "DelimitedFiles"])
 Pkg.instantiate()
 Pkg.precompile()

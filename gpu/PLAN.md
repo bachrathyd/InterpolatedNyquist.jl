@@ -191,6 +191,7 @@ g = (Z == 0 ? 1 : -1)·|σ_dom|, bracketing by a true sign change
 |---|---|---|---|
 | brute force 1921×1081 | 2 076 601 | -- | 1.17 s |
 | MDBM 241×136 + 3 levels | **40 555 (2.0 %)** | **0 px off, 100 % covered** | 1.31 s |
+| same, MultiDimensionalBisectionMethod.jl v1.2 (2026-12) | 40 547 | 0 px off, 100 % covered | **0.41 s** (0.34 s evaluations) |
 
 51× fewer evaluations and an exact boundary; the wall time is now dominated by
 MDBM's host-side bookkeeping (~0.9 s for ~2 000 cubes / 40 k points), so on the
@@ -198,6 +199,9 @@ GPU brute force (30 ms) is still faster for a cheap 2-D model. MDBM pays off
 where an evaluation is expensive (big determinants, FEM), in 3-D+ parameter
 spaces (boundary ~ n², volume ~ n³), at very high resolution -- and everywhere
 once its host side is profiled and optimized (a natural next step in MDBM.jl).
+*Update (v1.2):* the host side now takes ≈ 70 ms instead of ≈ 0.9 s, and MDBM is
+2.5× faster than the CPU brute force (1.04 s) on the same chart; see
+`benchmark/mdbm/README.md`.
 Count boundaries *inside* the unstable region keep the background resolution
 (one more objective per count level would refine them too).
 

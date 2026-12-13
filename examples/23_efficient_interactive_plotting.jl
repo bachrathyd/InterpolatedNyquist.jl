@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # Ensure GLMakie is active
 GLMakie.closeall()
@@ -64,7 +65,7 @@ function update_plot()
     # Run a quick MDBM (low iterations for interactivity)
     # Explicitly providing the axes as a typed vector
     ax_mdbm = LinRange{Float64, Int64}[LinRange(0.0, 5.0, 11), LinRange(0.1, 2.0, 11)]
-    prob = MDBM_Problem(mdbm_objective, ax_mdbm)
+    prob = MDBMProblem(mdbm_objective, ax_mdbm)
     MDBM.solve!(prob, 3) 
     
     # Extract edges for plotting with defensive checks

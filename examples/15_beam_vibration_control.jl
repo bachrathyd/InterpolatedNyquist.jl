@@ -1,6 +1,7 @@
 using InterpolatedNyquist
 using GLMakie
-using MDBM
+using MultiDimensionalBisectionMethod
+import MultiDimensionalBisectionMethod as MDBM
 
 # 1. Infinite-Dimensional Beam Characteristic Equation
 # Longitudinal bar: clamped at x=0, controlled at x=L, no spatial discretization.
@@ -49,7 +50,7 @@ function mdbm_wrapper(Kp, τ_val)::Float64
     return sign_val * abs(es)
 end
 
-boundary_mdbm = MDBM_Problem(mdbm_wrapper, [LinRange(0.0, 2.0, 15), LinRange(0.1, 3.0, 15)])
+boundary_mdbm = MDBMProblem(mdbm_wrapper, [LinRange(0.0, 2.0, 15), LinRange(0.1, 3.0, 15)])
 @time MDBM.solve!(boundary_mdbm, 3, verbosity=1)
 xyz_sol = getinterpolatedsolution(boundary_mdbm)
 DT1 = MDBM.connect(boundary_mdbm)

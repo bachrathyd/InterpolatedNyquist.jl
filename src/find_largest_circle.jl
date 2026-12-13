@@ -405,7 +405,7 @@ end
     find_largest_circle(mdbm; N=0, scale_x=1.0, scale_y=1.0, kwargs...)
 
 Automatically extracts Stable (S), Unstable (U), and Boundary (B) point clouds from 
-an `MDBM_Problem` object. It then performs a two-step optimization:
+an `MDBMProblem` (MultiDimensionalBisectionMethod.jl). It then performs a two-step optimization:
 1. A fast, scaled grid search for an initial guess.
 2. A robust, omnidirectional pattern search for mathematically exact sub-pixel refinement.
 
@@ -429,7 +429,7 @@ function find_largest_circle(mdbm; N::Int=0, scale_x::Float64=1.0, scale_y::Floa
     fval = getevaluatedfunctionvalues(mdbm)
     
     # Create the boolean mask for Stable vs Unstable
-    is_stable = fval .> 0
+    is_stable = first.(fval) .> 0
     
     # Generate the transposed 2xN Vector-of-Vector structures
     S = [xy_val[1][is_stable], xy_val[2][is_stable]]
